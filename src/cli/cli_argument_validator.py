@@ -183,7 +183,9 @@ class CLIArgumentValidator:
             return errors
 
         if isinstance(season, str) and season.lower() == "current":
+            print(f"--- DEBUG: Checking sport '{sport.lower()}' for 'current' season. ---")
             if isinstance(sport, str) and sport.lower() in {
+                "basketball", 
                 "tennis",
                 "football",
                 "baseball",

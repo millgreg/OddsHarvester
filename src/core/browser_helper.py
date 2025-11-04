@@ -152,7 +152,8 @@ class BrowserHelper:
 
         while time.time() < end_time:
             # Scroll to bottom
-            await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+            #await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+            await page.press('body', 'End')  # Simulates pressing the 'End' key
             await page.wait_for_timeout(scroll_pause_time * 1000)
 
             new_height = await page.evaluate("document.body.scrollHeight")

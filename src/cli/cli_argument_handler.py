@@ -34,6 +34,7 @@ class CLIArgumentHandler:
             and isinstance(args.sport, str)
             and args.sport.lower()
             in {
+                "basketball", 
                 "tennis",
                 "football",
                 "baseball",
