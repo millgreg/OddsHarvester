@@ -48,6 +48,9 @@ async def run_scraper(
     scrape_odds_history: bool = False,
     headless: bool = True,
     preview_submarkets_only: bool = False,
+    link_filter: str | None = None,
+    incremental: bool = False,
+    incremental_file: str | None = None,
 ) -> dict:
     """Runs the scraping process and handles execution."""
     logger.info(
@@ -56,7 +59,8 @@ async def run_scraper(
         f"max_pages={max_pages}, proxies={proxies}, browser_user_agent={browser_user_agent}, "
         f"browser_locale_timezone={browser_locale_timezone}, browser_timezone_id={browser_timezone_id}, "
         f"scrape_odds_history={scrape_odds_history}, target_bookmaker={target_bookmaker}, "
-        f"headless={headless}, preview_submarkets_only={preview_submarkets_only}"
+        f"headless={headless}, preview_submarkets_only={preview_submarkets_only}, link_filter={link_filter}, "
+        f"incremental={incremental}, incremental_file={incremental_file}"
     )
 
     proxy_manager = ProxyManager(cli_proxies=proxies)
@@ -70,6 +74,7 @@ async def run_scraper(
         browser_helper=browser_helper,
         market_extractor=market_extractor,
         preview_submarkets_only=preview_submarkets_only,
+        link_filter=link_filter,
     )
 
     try:
@@ -118,6 +123,8 @@ async def run_scraper(
                     scrape_odds_history=scrape_odds_history,
                     target_bookmaker=target_bookmaker,
                     max_pages=max_pages,
+                    incremental=incremental,
+                    incremental_file=incremental_file,
                 )
             else:
                 return await _scrape_multiple_leagues(
@@ -130,6 +137,8 @@ async def run_scraper(
                     scrape_odds_history=scrape_odds_history,
                     target_bookmaker=target_bookmaker,
                     max_pages=max_pages,
+                    incremental=incremental,
+                    incremental_file=incremental_file,
                 )
 
         elif command == CommandEnum.UPCOMING_MATCHES:

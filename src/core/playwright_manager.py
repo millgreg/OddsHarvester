@@ -26,6 +26,8 @@ class PlaywrightManager:
         locale: str | None = None,
         timezone_id: str | None = None,
         proxy: dict[str, str] | None = None,
+        extra_args: list[str] | None = None,
+        ignore_default_args: list[str] | None = None,
     ):
         """
         Initialize and start Playwright with a browser and page.
@@ -39,8 +41,15 @@ class PlaywrightManager:
             self.playwright = await async_playwright().start()
 
             browser_args = PLAYWRIGHT_BROWSER_ARGS_DOCKER if is_running_in_docker() else PLAYWRIGHT_BROWSER_ARGS
+            if extra_args:
+                browser_args.extend(extra_args)
 
-            self.browser = await self.playwright.chromium.launch(headless=headless, args=browser_args, proxy=proxy)
+            self.browser = await self.playwright.chromium.launch(
+                headless=headless,
+                args=browser_args,
+                proxy=proxy,
+                ignore_default_args=ignore_default_args
+            )
 
             self.context = await self.browser.new_context(
                 locale=locale,

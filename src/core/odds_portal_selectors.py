@@ -6,6 +6,9 @@ class OddsPortalSelectors:
 
     # Cookie banner
     COOKIE_BANNER = "#onetrust-accept-btn-handler"
+    
+    # Blocking Overlay
+    OVERLAY_MODAL = ".overlay-bookie-modal"
 
     # Market navigation tabs
     MARKET_TAB_SELECTORS: ClassVar[list[str]] = [
@@ -14,7 +17,6 @@ class OddsPortalSelectors:
         "ul[class*='odds-tabs'] > li",
         "div[class*='odds-tabs'] li",
         "li[class*='tab']",
-        "nav li",
     ]
 
     # "More" dropdown button selectors
@@ -22,8 +24,6 @@ class OddsPortalSelectors:
         "button.toggle-odds:has-text('More')",
         "button[class*='toggle-odds']",
         ".visible-btn-odds:has-text('More')",
-        "li:has-text('More')",
-        "li:has-text('more')",
         "li[class*='more']",
         "li button:has-text('More')",
         "li a:has-text('More')",

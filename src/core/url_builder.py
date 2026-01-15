@@ -39,6 +39,8 @@ class URLBuilder:
             raise ValueError(f"Invalid season format: {season}. Expected format: 'YYYY' or 'YYYY-YYYY'")
 
         if re.match(r"^\d{4}$", season):
+            if season == "2025":
+                return f"{base_url}/results/"
             return f"{base_url}-{season}/results/"
 
         if re.match(r"^\d{4}-\d{4}$", season):

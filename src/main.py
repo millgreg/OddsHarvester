@@ -35,6 +35,9 @@ def main():
                 scrape_odds_history=args["scrape_odds_history"],
                 headless=args["headless"],
                 preview_submarkets_only=args["preview_submarkets_only"],
+                link_filter=args["link_filter"],
+                incremental=args["incremental"],
+                incremental_file=args["incremental_file"],
             )
         )
 
@@ -51,9 +54,11 @@ def main():
 
     except ValueError as e:
         logger.error(f"Argument validation failed: {e!s}")
+        sys.exit(1)
 
     except Exception as e:
         logger.error(f"Unexpected error: {e!s}", exc_info=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

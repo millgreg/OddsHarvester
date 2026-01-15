@@ -163,7 +163,7 @@ class OddsPortalMarketExtractor:
         Returns:
             list[dict]: A list of dictionaries containing bookmaker odds.
         """
-        self.logger.info(
+        self.logger.debug(
             f"Scraping odds for market: {main_market}, specific: {specific_market}, period: {period}, "
             f"preview_mode: {preview_submarkets_only}"
         )
@@ -174,8 +174,7 @@ class OddsPortalMarketExtractor:
                 self.logger.error(f"Failed to find or click {main_market} tab")
                 return []
 
-            # Wait for market switch to complete
-            await self.navigation_manager.wait_for_market_switch(page, main_market)
+
 
             # Handle different scraping modes
             if preview_submarkets_only:

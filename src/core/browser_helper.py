@@ -58,6 +58,30 @@ class BrowserHelper:
             return False
 
     # =============================================================================
+    # OVERLAY MANAGEMENT
+    # =============================================================================
+
+    async def remove_blocking_overlays(self, page: Page):
+        """
+        Checks for and removes blocking overlays (like the bookie modal) from the DOM.
+        """
+        try:
+            selector = OddsPortalSelectors.OVERLAY_MODAL
+            # Check if it exists and is visible
+            overlay = await page.query_selector(selector)
+            if overlay:
+                is_visible = await overlay.is_visible()
+                if is_visible:
+                    self.logger.info("Found blocking overlay. Removing it from DOM...")
+                    await page.evaluate(f"document.querySelector('{selector}').remove()")
+                    # Small wait to let the UI settle
+                    await page.wait_for_timeout(500)
+                    return True
+        except Exception as e:
+            self.logger.debug(f"Error checking/removing overlay: {e}")
+        return False
+
+    # =============================================================================
     # MARKET NAVIGATION
     # =============================================================================
 
@@ -74,7 +98,10 @@ class BrowserHelper:
         Returns:
             bool: True if the market tab was successfully selected, False otherwise.
         """
-        self.logger.info(f"Attempting to navigate to market tab: {market_tab_name}")
+        self.logger.debug(f"Attempting to navigate to market tab: {market_tab_name}")
+        
+        # Ensure no overlays are blocking us
+        await self.remove_blocking_overlays(page)
 
         # First attempt: Try to find the market directly in visible tabs
         market_found = False
@@ -271,7 +298,7 @@ class BrowserHelper:
                 return True
 
         except Exception as e:
-            self.logger.error(f"Error waiting for or clicking selector '{selector}': {e}")
+            self.logger.debug(f"Error waiting for or clicking selector '{selector}': {e}")
             return False
 
     async def _click_by_text(self, page: Page, selector: str, text: str) -> bool:
@@ -343,6 +370,9 @@ class BrowserHelper:
                 return False
 
             await page.wait_for_timeout(1000)
+
+            # Ensure no overlays are blocking us before interacting with dropdown
+            await self.remove_blocking_overlays(page)
 
             dropdown_selectors = OddsPortalSelectors.get_dropdown_selectors_for_market(market_tab_name)
             for selector in dropdown_selectors:

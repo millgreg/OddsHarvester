@@ -28,12 +28,21 @@ class OddsPortalScraper(BaseScraper):
             headless (bool): Whether to run Playwright in headless mode.
             proxy (Optional[Dict[str, str]]): Proxy configuration if needed.
         """
+        if not browser_user_agent:
+            browser_user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"
+
         await self.playwright_manager.initialize(
             headless=headless,
             user_agent=browser_user_agent,
             locale=browser_locale_timezone,
             timezone_id=browser_timezone_id,
             proxy=proxy,
+            extra_args=[
+                "--disable-blink-features=AutomationControlled",
+                "--no-sandbox",
+                "--disable-infobars",
+            ],
+            ignore_default_args=["--enable-automation"],
         )
 
     async def stop_playwright(self):
@@ -49,6 +58,8 @@ class OddsPortalScraper(BaseScraper):
         scrape_odds_history: bool = False,
         target_bookmaker: str | None = None,
         max_pages: int | None = None,
+        incremental: bool = False,
+        incremental_file: str | None = None,
     ) -> list[dict[str, Any]]:
         """
         Scrapes historical odds data.
@@ -86,6 +97,30 @@ class OddsPortalScraper(BaseScraper):
         # Collect match links from all pages
         self.logger.info("Step 2: Collecting match links from all pages...")
         all_links = await self._collect_match_links(base_url=base_url, pages_to_scrape=pages_to_scrape)
+
+        # Apply incremental filtering
+        if incremental and incremental_file:
+            try:
+                import pandas as pd
+                self.logger.info(f"Incremental mode: Checking existing matches in {incremental_file}")
+                # Use on_bad_lines='skip' to handle potentially malformed rows in existing data
+                existing_df = pd.read_csv(incremental_file, on_bad_lines='skip')
+                if "match_url" in existing_df.columns:
+                    existing_urls = set(existing_df["match_url"].dropna().astype(str))
+                    initial_count = len(all_links)
+                    # Filter out links that are already in the file
+                    all_links = [link for link in all_links if link not in existing_urls]
+                    self.logger.info(f"Filtered {initial_count - len(all_links)} existing matches. Remaining: {len(all_links)}")
+                else:
+                    self.logger.warning("Incremental file found but 'match_url' column is missing. Scraping all.")
+            except FileNotFoundError:
+                self.logger.info("Incremental file not found. Starting fresh.")
+            except Exception as e:
+                self.logger.warning(f"Error reading incremental file: {e}. Scraping all.")
+
+        if not all_links:
+            self.logger.info("No new matches to scrape found after incremental filtering.")
+            return []
 
         # Extract odds from all collected links
         self.logger.info("Step 3: Extracting odds from collected match links...")
@@ -130,11 +165,29 @@ class OddsPortalScraper(BaseScraper):
         url = URLBuilder.get_upcoming_matches_url(sport=sport, date=date, league=league)
         self.logger.info(f"Fetching upcoming odds from {url}")
 
-        await current_page.goto(url, timeout=10000, wait_until="domcontentloaded")
+        # Improved navigation wait strategy
+        await current_page.goto(url, timeout=30000, wait_until="commit")
+        
+        # Random sleep to mimic human behavior and let dynamic content load
+        await self.playwright_manager.page.wait_for_timeout(random.randint(2000, 5000))
+        
         await self._prepare_page_for_scraping(page=current_page)
 
+        # Wait for at least one event row to appear to ensure data is loaded
+        try:
+            self.logger.debug("Waiting for match data (eventRow) to appear...")
+            await current_page.wait_for_selector("div[class*='eventRow']", timeout=20000)
+        except Exception as e:
+            self.logger.warning(f"Timeout waiting for eventRow selector: {e}")
+            
+            # Check if we were detected/blocked (content missing but page loaded)
+            content = await current_page.content()
+            if "Bundesliga Betting Odds" in content and "eventRow" not in content:
+                 self.logger.error("POSSIBLE BOT DETECTION: Page loaded but match rows are missing.")
+            # We proceed to scroll anyway, just in case, but this usually indicates a problem.
+
         # Scroll to load all matches due to lazy loading
-        self.logger.info("Scrolling page to load all upcoming matches...")
+        self.logger.debug("Scrolling page to load all upcoming matches...")
         await self.browser_helper.scroll_until_loaded(
             page=current_page,
             timeout=30,
@@ -204,6 +257,7 @@ class OddsPortalScraper(BaseScraper):
         """
         await self.set_odds_format(page=page)
         await self.browser_helper.dismiss_cookie_banner(page=page)
+        await self.browser_helper.remove_blocking_overlays(page=page)
 
     async def _get_pagination_info(self, page: Page, max_pages: int | None) -> list[int]:
         """
@@ -235,8 +289,8 @@ class OddsPortalScraper(BaseScraper):
                 self.logger.warning(f"Error processing pagination link: {e}")
 
         if not total_pages:
-            self.logger.info("No pagination found; scraping only the current page.")
-            return [1]
+            self.logger.info("No pagination found; defaulting to scraping pages 1-5.")
+            return [1, 2, 3, 4, 5]
 
         # Sort and log all available pages
         total_pages = sorted(total_pages)
@@ -328,7 +382,13 @@ class OddsPortalScraper(BaseScraper):
                 self.logger.debug(f"Waiting {delay}ms before processing...")
                 await tab.wait_for_timeout(delay)
 
-                self.logger.info(f"Scrolling page {page_number} to load all matches...")
+                try:
+                    self.logger.debug("Waiting for match data (eventRow) to appear...")
+                    await tab.wait_for_selector("div[class*='eventRow']", timeout=15000)
+                except Exception as e:
+                     self.logger.warning(f"Timeout waiting for eventRow selector on page {page_number}: {e}")
+
+                self.logger.debug(f"Scrolling page {page_number} to load all matches...")
                 scroll_success = await self.browser_helper.scroll_until_loaded(
                     page=tab,
                     timeout=30,
@@ -344,6 +404,12 @@ class OddsPortalScraper(BaseScraper):
 
                 self.logger.info(f"Extracting match links from page {page_number}...")
                 links = await self.extract_match_links(page=tab)
+                
+                if not links:
+                    self.logger.info(f"No match links found on page {page_number}. Stopping pagination.")
+                    await tab.close()
+                    break
+
                 all_links.extend(links)
                 successful_pages += 1
                 self.logger.info(f"Extracted {len(links)} links from page {page_number}")

@@ -27,6 +27,7 @@ class BaseScraper:
         browser_helper: BrowserHelper,
         market_extractor: OddsPortalMarketExtractor,
         preview_submarkets_only: bool = False,
+        link_filter: str | None = None,
     ):
         """
         Args:
@@ -34,12 +35,14 @@ class BaseScraper:
             browser_helper (BrowserHelper): Helper class for browser interactions.
             market_extractor (OddsPortalMarketExtractor): Handles market scraping.
             preview_submarkets_only (bool): If True, only scrape average odds from visible submarkets without loading individual bookmaker details.
+            link_filter (str): If set, only scrape match links containing this keyword.
         """
         self.logger = logging.getLogger(self.__class__.__name__)
         self.playwright_manager = playwright_manager
         self.browser_helper = browser_helper
         self.market_extractor = market_extractor
         self.preview_submarkets_only = preview_submarkets_only
+        self.link_filter = link_filter
 
     async def set_odds_format(self, page: Page, odds_format: OddsFormat = OddsFormat.DECIMAL_ODDS):
         """
@@ -108,6 +111,21 @@ class BaseScraper:
                 for link in row.find_all("a", href=True)
                 if len(link["href"].strip("/").split("/")) > 3
             }
+
+            # Apply link filter if specified
+            if self.link_filter:
+                filtered_links = {link for link in match_links if self.link_filter in link}
+                self.logger.info(f"Applied link filter '{self.link_filter}': {len(match_links)} -> {len(filtered_links)}")
+                match_links = filtered_links
+
+            if not match_links:
+                self.logger.warning("No match links found! Dumping page HTML for debugging.")
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                debug_filename = f"debug_extract_failure_{timestamp}.html"
+                with open(debug_filename, "w", encoding="utf-8") as f:
+                    f.write(str(soup))
+                self.logger.info(f"Saved debug HTML to {debug_filename}")
+                return []
 
             self.logger.info(f"Extracted {len(match_links)} unique match links.")
             return list(match_links)
@@ -244,6 +262,7 @@ class BaseScraper:
                     self.logger.error(f"Error scraping markets for {match_link}: {market_error}")
                     # Continue without market data rather than failing completely
 
+            match_details["match_url"] = match_link
             return match_details
 
         except Exception as e:

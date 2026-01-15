@@ -64,4 +64,7 @@ class CLIArgumentHandler:
             "target_bookmaker": getattr(args, "target_bookmaker", None),
             "scrape_odds_history": getattr(args, "scrape_odds_history", False),
             "preview_submarkets_only": getattr(args, "preview_submarkets_only", False),
+            "link_filter": getattr(args, "link_filter", None),
+            "incremental": getattr(args, "incremental", False),
+            "incremental_file": getattr(args, "incremental_file", None),
         }

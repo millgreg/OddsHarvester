@@ -27,7 +27,7 @@ class OddsParser:
         Returns:
             list[dict]: A list of dictionaries containing bookmaker odds.
         """
-        self.logger.info("Parsing odds from HTML content.")
+        self.logger.debug("Parsing odds from HTML content.")
         soup = BeautifulSoup(html_content, "html.parser")
 
         # Try broader "border-black-borders" pattern first as it works better
@@ -53,7 +53,7 @@ class OddsParser:
                 odds_blocks = block.find_all("div", class_=re.compile(r"flex-center.*flex-col.*font-bold"))
 
                 if len(odds_blocks) < len(odds_labels):
-                    self.logger.warning(f"Incomplete odds data for bookmaker: {bookmaker_name}. Skipping...")
+                    self.logger.debug(f"Incomplete odds data for bookmaker: {bookmaker_name}. Skipping...")
                     continue
 
                 extracted_odds = {label: odds_blocks[i].get_text(strip=True) for i, label in enumerate(odds_labels)}

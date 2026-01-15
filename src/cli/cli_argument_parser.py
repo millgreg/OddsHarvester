@@ -50,6 +50,8 @@ class CLIArgumentParser:
             help="📅 Season to scrape (YYYY, YYYY-YYYY, or 'current'; e.g., 2023, 2022-2023, current).",
         )
         parser.add_argument("--max_pages", type=int, help="📑 Maximum number of pages to scrape (optional).")
+        parser.add_argument("--incremental", action="store_true", help="♻️ Only scrape matches not present in the incremental file.")
+        parser.add_argument("--incremental_file", type=str, help="📄 CSV file to check for existing match URLs.")
 
     def _add_common_arguments(self, parser):
         parser.add_argument(
@@ -147,6 +149,12 @@ class CLIArgumentParser:
                 "👁️ Only scrape average odds from visible submarkets without loading "
                 "individual bookmaker details (faster, limited data)."
             ),
+        )
+        parser.add_argument(
+            "--link_filter",
+            type=str,
+            default=None,
+            help="🔍 Filter match links by keyword (e.g., '/atp-') to skip irrelevant matches.",
         )
 
     def get_parser(self) -> argparse.ArgumentParser:
